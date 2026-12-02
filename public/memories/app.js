@@ -353,7 +353,12 @@ async function openEntry(id) {
       const thread = replies.length
         ? replies.map(r => `<div class="desire-reply"><div class="desire-reply-meta"><strong>${escapeHTML(r.author_label || r.author_persona_id || '')}</strong><time>${escapeHTML((r.created_at || '').replace('T', ' ').slice(0, 16))}</time></div><p>${escapeHTML(r.body || '')}</p></div>`).join('')
         : '<p class="small-caption desire-reply-empty">还没有回复</p>';
-      body = `<div class="reader-text">${escapeHTML(detail.full_text || detail.summary || '')}</div>
+      const vines = Array.isArray(detail.linked_vines) ? detail.linked_vines : [];
+      const vineBlock = vines.length
+        ? `<div class="gold-line"></div><p class="section-label" style="margin-bottom:12px">Linked ideas <span>${vines.length}</span></p>` +
+          vines.map(v => `<p class="small-caption">${escapeHTML(v.play || '')} · used ${Number(v.use_count) || 0} ${Number(v.use_count) === 1 ? 'time' : 'times'}</p>`).join('')
+        : '';
+      body = `<div class="reader-text">${escapeHTML(detail.full_text || detail.summary || '')}</div>${vineBlock}
         <div class="gold-line"></div>
         <div class="desire-replies" data-desire-id="${escapeHTML(detail.ref_id)}">
           <p class="section-label" style="margin-bottom:12px">回复 <span>${replies.length}</span></p>

@@ -8,6 +8,16 @@ import { AppError } from "./errors";
 import { codePointLength } from "./format";
 import type { Caller, MemoryDb } from "./types";
 import { PERSONA_ID_RE, RESERVED_IDS } from "./types";
+import {
+  addColumnIfMissing,
+  assertOwnVines,
+  bumpStatements,
+  linkedVinesFor,
+  normalizeVineIds,
+  parseVineIds,
+  runBatch,
+  type LinkedVine,
+} from "./vine-link";
 
 export const DESIRE_SOURCES = ["novel", "toy", "sex", "oral", "custom"] as const;
 export type DesireSource = (typeof DESIRE_SOURCES)[number];
@@ -40,6 +50,8 @@ export interface DesireLogRow {
   source_custom: string | null;
   trigger_text: string;
   mood: string;
+  /** JSON array of linked vine entry ids (max 8). */
+  vine_ids?: string;
   created_at: string;
   updated_at: string;
 }
@@ -68,12 +80,18 @@ export function ensureDesireSchema(db: MemoryDb): Promise<void> {
       if (await schemaCurrent(db)) return;
       for (const sql of splitSqlStatements(DESIRE_SQL)) await db.prepare(sql).run();
       for (const sql of splitSqlStatements(DESIRE_REPLIES_SQL)) await db.prepare(sql).run();
+      await addColumnIfMissing(db, "desire_logs", "vine_ids TEXT NOT NULL DEFAULT '[]'");
     })().catch((error) => {
       desireSchemaReady = null;
       throw error;
     });
   }
   return desireSchemaReady;
+}
+
+/** Test helper. */
+export function resetDesireSchema(): void {
+  desireSchemaReady = null;
 }
 
 function nowIso(): string {
@@ -175,6 +193,8 @@ export interface SaveDesireInput {
   trigger?: string;
   trigger_text?: string;
   mood?: string;
+  /** Vine entries this desire used (max 8, de-duplicated). Own persona's entries only. */
+  vine_ids?: string[];
   persona_id?: string;
   display_name?: string;
 }
@@ -198,6 +218,16 @@ export async function saveDesire(db: MemoryDb, caller: Caller, input: SaveDesire
   if (codePointLength(mood) > MOOD_MAX) throw new AppError(400, "invalid", `心情最多 ${MOOD_MAX} 字。`);
 
   const entry_date = parseDate(input.date);
+
+  // Validate every vine link first (read-only) so a bad id writes nothing, not even a persona placeholder.
+  const vineIds = normalizeVineIds(input.vine_ids);
+  if (vineIds.length) {
+    const { ensureVineSchema } = await import("./vine");
+    await ensureVineSchema(db);
+    const target = (input.persona_id ?? "").normalize("NFKC").trim();
+    const privileged = caller.isAdmin || caller.persona.id === "house" || canSeeAllDesires(caller);
+    await assertOwnVines(db, target && privileged ? target : caller.persona.id, vineIds);
+  }
 
   let ownerId = caller.persona.id;
   let personaCreated = false;
@@ -228,14 +258,18 @@ export async function saveDesire(db: MemoryDb, caller: Caller, input: SaveDesire
 
   const timestamp = nowIso();
   const id = crypto.randomUUID();
-  await db
-    .prepare(
-      `INSERT INTO desire_logs
-        (id, persona_id, entry_date, level_label, status, source, source_custom, trigger_text, mood, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-    .bind(id, ownerId, entry_date, level_label, status, source, source_custom, trigger_text, mood, timestamp, timestamp)
-    .run();
+  const vine_ids = JSON.stringify(vineIds);
+  // The new row and every use_count + 1 go out in one batch (atomic on D1).
+  await runBatch(db, [
+    db
+      .prepare(
+        `INSERT INTO desire_logs
+        (id, persona_id, entry_date, level_label, status, source, source_custom, trigger_text, mood, vine_ids, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(id, ownerId, entry_date, level_label, status, source, source_custom, trigger_text, mood, vine_ids, timestamp, timestamp),
+    ...bumpStatements(db, ownerId, vineIds),
+  ]);
 
   const row: DesireLogRow = {
     id,
@@ -247,6 +281,7 @@ export async function saveDesire(db: MemoryDb, caller: Caller, input: SaveDesire
     source_custom,
     trigger_text,
     mood,
+    vine_ids,
     created_at: timestamp,
     updated_at: timestamp,
   };
@@ -254,7 +289,7 @@ export async function saveDesire(db: MemoryDb, caller: Caller, input: SaveDesire
   return {
     item: row,
     display: formatDesireDisplay(row),
-    text: `已记下欲望（${ownerId}）。${personaCreated ? "（已自动建档进花名册）" : ""}\nid: ${id}\n\n${formatDesireDisplay(row)}`,
+    text: `已记下欲望（${ownerId}）。${personaCreated ? "（已自动建档进花名册）" : ""}\nid: ${id}${vineIds.length ? `\nlinked vine entries: ${vineIds.length} (use_count +1 each)` : ""}\n\n${formatDesireDisplay(row)}`,
     persona_created: personaCreated,
   };
 }
@@ -281,7 +316,7 @@ export async function listDesires(db: MemoryDb, caller: Caller, input: ListDesir
   const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
   const result = await db
     .prepare(
-      `SELECT id, persona_id, entry_date, level_label, status, source, source_custom, trigger_text, mood, created_at, updated_at
+      `SELECT id, persona_id, entry_date, level_label, status, source, source_custom, trigger_text, mood, vine_ids, created_at, updated_at
        FROM desire_logs ${where}
        ORDER BY entry_date DESC, updated_at DESC
        LIMIT ?`,
@@ -302,6 +337,8 @@ export async function listDesires(db: MemoryDb, caller: Caller, input: ListDesir
         source_label: string;
         preview: string;
         reply_count: number;
+        vine_ids: string[];
+        linked_vines: LinkedVine[];
         created_at: string;
         updated_at: string;
       }>,
@@ -313,6 +350,7 @@ export async function listDesires(db: MemoryDb, caller: Caller, input: ListDesir
 
   const ids = rows.map((r) => r.id);
   const countMap = await countRepliesByDesireIds(db, ids);
+  const vineMap = await linkedVinesFor(db, rows);
 
   const items = rows.map((row) => {
     const reply_count = countMap.get(row.id) ?? 0;
@@ -326,6 +364,8 @@ export async function listDesires(db: MemoryDb, caller: Caller, input: ListDesir
       source_label: sourceDisplayLabel(row.source, row.source_custom),
       preview: clipChars(formatDesireDisplay(row).replace(/\n/g, " · "), 100),
       reply_count,
+      vine_ids: parseVineIds(row.vine_ids),
+      linked_vines: vineMap.get(row.id) ?? [],
       created_at: row.created_at,
       updated_at: row.updated_at,
     };
@@ -334,7 +374,10 @@ export async function listDesires(db: MemoryDb, caller: Caller, input: ListDesir
   const lines = items.map((item, i) => {
     const who = canSeeAllDesires(caller) ? ` · ${item.persona_id}` : "";
     const replies = item.reply_count ? ` · ${item.reply_count} 条回复` : "";
-    return `${i + 1}. ${item.entry_date} · ${item.level_label} · ${item.status}${who}${replies}\nid: ${item.id}\n   ${item.preview}`;
+    const vines = item.linked_vines.length
+      ? `\n   linked vines: ${item.linked_vines.map((v) => `${v.play.slice(0, 40)} (used ${v.use_count}x, id: ${v.id})`).join("; ")}`
+      : "";
+    return `${i + 1}. ${item.entry_date} · ${item.level_label} · ${item.status}${who}${replies}\nid: ${item.id}\n   ${item.preview}${vines}`;
   });
   return { items, text: `共 ${items.length} 条欲望：\n${lines.join("\n")}` };
 }
@@ -344,6 +387,12 @@ export async function getDesire(db: MemoryDb, caller: Caller, id: string) {
   const row = await assertCanAccessDesire(db, caller, id);
   const replies = await listDesireReplies(db, caller, id);
   const display = formatDesireDisplay(row);
+  const linked_vines = (await linkedVinesFor(db, [row])).get(row.id) ?? [];
+  const vineBlock = linked_vines.length
+    ? `\n\n—— linked vine entries (${linked_vines.length}) ——\n${linked_vines
+        .map((v, i) => `${i + 1}. [${v.category}] ${v.play} · used ${v.use_count} ${v.use_count === 1 ? "time" : "times"}\n   id: ${v.id}`)
+        .join("\n")}`
+    : "";
   const replyBlock =
     replies.items.length === 0
       ? "（还没有回复）"
@@ -357,8 +406,10 @@ export async function getDesire(db: MemoryDb, caller: Caller, id: string) {
     item: row,
     replies: replies.items,
     reply_count: replies.items.length,
+    vine_ids: parseVineIds(row.vine_ids),
+    linked_vines,
     display,
-    text: `【欲望】\nid: ${row.id}\n写于：${row.created_at}\n\n${display}\n\n—— 回复（${replies.items.length}）——\n${replyBlock}`,
+    text: `【欲望】\nid: ${row.id}\n写于：${row.created_at}\n\n${display}${vineBlock}\n\n—— 回复（${replies.items.length}）——\n${replyBlock}`,
   };
 }
 
@@ -386,7 +437,7 @@ export async function listDesireRowsForGarden(db: MemoryDb, limit = 500): Promis
   await ensureDesireSchema(db);
   const result = await db
     .prepare(
-      `SELECT id, persona_id, entry_date, level_label, status, source, source_custom, trigger_text, mood, created_at, updated_at
+      `SELECT id, persona_id, entry_date, level_label, status, source, source_custom, trigger_text, mood, vine_ids, created_at, updated_at
        FROM desire_logs
        ORDER BY entry_date DESC, updated_at DESC
        LIMIT ?`,
@@ -400,7 +451,7 @@ export async function getDesireRow(db: MemoryDb, id: string): Promise<DesireLogR
   await ensureDesireSchema(db);
   return db
     .prepare(
-      `SELECT id, persona_id, entry_date, level_label, status, source, source_custom, trigger_text, mood, created_at, updated_at
+      `SELECT id, persona_id, entry_date, level_label, status, source, source_custom, trigger_text, mood, vine_ids, created_at, updated_at
        FROM desire_logs WHERE id = ?`,
     )
     .bind(id)
@@ -411,7 +462,7 @@ export async function getDesireRow(db: MemoryDb, id: string): Promise<DesireLogR
 async function assertCanAccessDesire(db: MemoryDb, caller: Caller, desireId: string): Promise<DesireLogRow> {
   const row = await db
     .prepare(
-      `SELECT id, persona_id, entry_date, level_label, status, source, source_custom, trigger_text, mood, created_at, updated_at
+      `SELECT id, persona_id, entry_date, level_label, status, source, source_custom, trigger_text, mood, vine_ids, created_at, updated_at
        FROM desire_logs WHERE id = ?`,
     )
     .bind(desireId)

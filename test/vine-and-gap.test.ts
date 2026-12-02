@@ -4,7 +4,7 @@ import { applyConfig, CFG } from "../src/config";
 import { daysBetween, desireGapLine, desireGapNote } from "../src/desire-gap";
 import { resetSchemaGate } from "../src/schema-gate";
 import { queryVine, recordVine, resetVineSchema } from "../src/vine";
-import { ensureDesireSchema } from "../src/desire";
+import { ensureDesireSchema, resetDesireSchema } from "../src/desire";
 import type { Caller, MemoryDb } from "../src/types";
 
 /** Tiny D1-shaped adapter over node:sqlite. */
@@ -30,6 +30,7 @@ const caller = (id: string, isAdmin = false): Caller => ({ persona: { id, displa
 beforeEach(() => {
   resetSchemaGate();
   resetVineSchema();
+  resetDesireSchema();
   applyConfig({ TZ_OFFSET_MINUTES: "0", PRIMARY_PERSONA: "alpha", BODY_ENABLED: "1" });
 });
 

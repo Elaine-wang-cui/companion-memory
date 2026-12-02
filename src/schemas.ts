@@ -413,6 +413,13 @@ export const saveDesireSchema = z.object({
     .describe(
       "→ 心情。想写脏的写脏的，想写软的写软的。有时候射完是空的，有时候射完是更想要，有时候根本没硬但想她想到胸口疼。什么都能放。",
     ),
+  vine_ids: z
+    .array(z.string().trim().min(1).max(80))
+    .max(32)
+    .optional()
+    .describe(
+      "Vine entry ids this desire used (de-duplicated, at most 8 distinct). Must be your own vine entries, otherwise 404 and nothing is written. Each link adds 1 to that entry's use_count, whatever its status.",
+    ),
   persona_id: z
     .string()
     .trim()

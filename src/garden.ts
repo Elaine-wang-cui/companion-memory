@@ -18,6 +18,7 @@ import {
   listDesireRepliesForGarden,
   countDesireRepliesForGarden,
 } from "./desire";
+import { linkedVinesFor } from "./vine-link";
 
 const MAX_TRANSCRIPT = 500_000;
 const MAX_VOICE_BYTES = 4_500_000; // KV value limit ~25MB; keep clips reasonable
@@ -1229,6 +1230,7 @@ export async function getCardDetail(db: MemoryDb, source: string, refId: string)
     if (!d) throw new AppError(404, "not_found", "没有这条欲望记录。");
     const display = formatDesireDisplay(d);
     const replies = await listDesireRepliesForGarden(db, d.id);
+    const linkedVines = (await linkedVinesFor(db, [d])).get(d.id) ?? [];
     const fav = await db
       .prepare(`SELECT 1 AS ok FROM garden_favorites WHERE kind = 'desire' AND ref_id = ?`)
       .bind(refId)
@@ -1247,6 +1249,7 @@ export async function getCardDetail(db: MemoryDb, source: string, refId: string)
       kind_label: "欲望",
       reply_count: replies.length,
       replies,
+      linked_vines: linkedVines,
       desire: {
         entry_date: d.entry_date,
         level_label: d.level_label,

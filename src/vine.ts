@@ -3,6 +3,8 @@ import { schemaCurrent } from "./schema-gate";
 /** Vine log: per-persona record of play ideas. Each persona writes/reads only its own rows; admin / house see all. */
 import VINE_SQL from "../migrations/0018_vine.sql";
 import { ensurePersonaPlaceholder } from "./admin-personas";
+import { ensureDesireSchema } from "./desire";
+import { addColumnIfMissing, linkedDesiresFor, type LinkedDesire } from "./vine-link";
 import { AppError } from "./errors";
 import { codePointLength } from "./format";
 import type { Caller, MemoryDb } from "./types";
@@ -28,9 +30,13 @@ export interface VineRow {
   novel_keywords: string;
   status: VineStatus | null;
   reaction: string;
+  /** Times a desire log has been linked to this entry (any status). */
+  use_count: number;
   created_at: string;
   updated_at: string;
 }
+
+export type VineItem = VineRow & { linked_desires: LinkedDesire[] };
 
 let vineSchemaReady: Promise<void> | null = null;
 
@@ -46,6 +52,7 @@ export function ensureVineSchema(db: MemoryDb): Promise<void> {
     vineSchemaReady = (async () => {
       if (await schemaCurrent(db)) return;
       for (const sql of splitSqlStatements(VINE_SQL)) await db.prepare(sql).run();
+      await addColumnIfMissing(db, "vine_entries", "use_count INTEGER NOT NULL DEFAULT 0");
     })().catch((error) => {
       vineSchemaReady = null;
       throw error;
@@ -198,18 +205,23 @@ export interface QueryVineInput {
   persona_id?: string;
 }
 
-export function formatVineRow(row: VineRow, showOwner: boolean): string {
+export function formatVineRow(row: VineRow, showOwner: boolean, linked: LinkedDesire[] = []): string {
   const kws = parseKeywords(row.novel_keywords);
   const bits = [row.entry_date, row.category, row.status ?? "", row.proposed_by ? `by ${row.proposed_by}` : ""].filter(Boolean);
   const lines = [`${bits.join(" · ")}${showOwner ? ` · ${row.persona_id}` : ""}`, `id: ${row.id}`, `  ${row.play}`];
   if (kws.length) lines.push(`  novels: ${kws.join(", ")}`);
   if (row.reaction) lines.push(`  reaction: ${row.reaction}`);
+  if (row.use_count > 0) lines.push(`  used ${row.use_count} ${row.use_count === 1 ? "time" : "times"}`);
+  if (linked?.length) {
+    lines.push(`  linked desires: ${linked.map((d) => `${d.entry_date} · ${d.level_label} · ${d.status} (id: ${d.id})`).join("; ")}`);
+  }
   return lines.join("\n");
 }
 
 /** List entries. A persona sees only its own; admin / house may filter by persona_id or see all. */
 export async function queryVine(db: MemoryDb, caller: Caller, input: QueryVineInput = {}) {
   await ensureVineSchema(db);
+  await ensureDesireSchema(db); // linked desires are read from desire_logs
   const limit = Math.min(Math.max(input.limit ?? 30, 1), 100);
   const clauses: string[] = [];
   const params: unknown[] = [];
@@ -232,9 +244,11 @@ export async function queryVine(db: MemoryDb, caller: Caller, input: QueryVineIn
     .prepare(`SELECT * FROM vine_entries ${where} ORDER BY entry_date DESC, updated_at DESC LIMIT ?`)
     .bind(...params, limit)
     .all<VineRow>();
-  const items = res.results ?? [];
+  const rows = res.results ?? [];
+  const links = await linkedDesiresFor(db, rows);
+  const items: VineItem[] = rows.map((r) => ({ ...r, use_count: r.use_count ?? 0, linked_desires: links.get(r.id) ?? [] }));
   const cats = (await categoryKeys(db)).join(", ");
   if (!items.length) return { items, text: `No vine entries yet. Categories: ${cats}. Add one with vine_record.` };
   const showOwner = canSeeAllVine(caller);
-  return { items, text: `${items.length} vine entries:\n\n${items.map((r) => formatVineRow(r, showOwner)).join("\n\n")}` };
+  return { items, text: `${items.length} vine entries:\n\n${items.map((r) => formatVineRow(r, showOwner, r.linked_desires)).join("\n\n")}` };
 }

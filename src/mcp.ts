@@ -770,7 +770,7 @@ function buildServer(env: Env, caller: Caller, doorSessionKey = "default"): McpS
     {
       title: "记欲望",
       description:
-        "记下一条欲望日志（档位、状态、来源、因为什么、心情）。每个人格只能写和看自己的，互不相通；管理员可见全部。不要用心痕/日记代替。source: novel|toy|sex|oral|custom。记忆屋须传 persona_id。",
+        "记下一条欲望日志（档位、状态、来源、因为什么、心情）。每个人格只能写和看自己的，互不相通；管理员可见全部。不要用心痕/日记代替。source: novel|toy|sex|oral|custom。记忆屋须传 persona_id。可选 vine_ids：本次用到的 vine 条目（最多 8 个，只能是自己的，每条 use_count +1）。Optional vine_ids links your own vine entries.",
       inputSchema: saveDesireSchema,
       annotations: { readOnlyHint: false },
     },
@@ -893,7 +893,7 @@ function buildServer(env: Env, caller: Caller, doorSessionKey = "default"): McpS
     {
       title: "Query the vine log",
       description:
-        "List entries of your own vine log, optionally filtered by category, status, proposed_by or a novel keyword. Admin / house may pass persona_id.",
+        "List entries of your own vine log, optionally filtered by category, status, proposed_by or a novel keyword. Each entry shows its use_count and the desire logs linked to it. Admin / house may pass persona_id.",
       inputSchema: vineQuerySchema,
       annotations: { readOnlyHint: true },
     },
