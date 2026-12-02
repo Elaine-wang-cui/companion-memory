@@ -121,7 +121,7 @@ export class PromiseStore {
     return this.mustGet(input.personaId, id, input.now);
   }
 
-  /** Chu's add. Writes surface_at only. Author is chu. due_at stays empty. */
+  /** actor-a's add. Writes surface_at only. Author is actorA. due_at stays empty. */
   async addContent(input: {
     personaId: string;
     text: string;
@@ -135,7 +135,7 @@ export class PromiseStore {
       .prepare(
         `INSERT INTO companion_promises
           (id, persona_id, author, "text", due_at, surface_at, checked_by, checked_at, resolution, status, created_at)
-         VALUES (?, ?, 'chu', ?, NULL, ?, NULL, NULL, NULL, 'open', ?)`,
+         VALUES (?, ?, 'actor-a', ?, NULL, ?, NULL, NULL, NULL, 'open', ?)`,
       )
       .bind(id, input.personaId, text, input.surfaceAt == null ? null : toIso(input.surfaceAt), toIso(input.now))
       .run();
@@ -172,7 +172,7 @@ export class PromiseStore {
   }
 
   /**
-   * Chu's close channel. Attributes the check to chu even when chu wrote
+   * actorA's close channel. Attributes the check to actor-a even when actor-a wrote
    * the item, and does not consult canCheck. A second close is a no-op.
    */
   async close(personaId: string, id: string, resolution: string | null, now: number): Promise<MutationResult> {
@@ -182,7 +182,7 @@ export class PromiseStore {
     await this.db
       .prepare(
         `UPDATE companion_promises
-           SET checked_by = 'chu', checked_at = ?, resolution = ?, status = 'done'
+           SET checked_by = 'actor-a', checked_at = ?, resolution = ?, status = 'done'
          WHERE id = ? AND persona_id = ? AND checked_at IS NULL`,
       )
       .bind(toIso(now), resolution, id, personaId)
@@ -265,7 +265,7 @@ export class PromiseStore {
 }
 
 function requireAuthor(value: string): asserts value is PromiseAuthor {
-  if (!isPromiseAuthor(value)) throw new AppError(400, "invalid", "作者只认初和燕燕。");
+  if (!isPromiseAuthor(value)) throw new AppError(400, "invalid", "作者只认已登记的两位。");
 }
 
 function toggleReason(item: PromiseRecord, viewer: PromiseAuthor, now: number): ToggleReason {
@@ -275,13 +275,13 @@ function toggleReason(item: PromiseRecord, viewer: PromiseAuthor, now: number): 
 }
 
 function mapReply(row: ReplyRow): PromiseReply {
-  if (!isPromiseAuthor(row.author)) throw new Error("stored reply author is outside chu|yanyan");
+  if (!isPromiseAuthor(row.author)) throw new Error("stored reply author is outside actor-a|actor-b");
   return { id: row.id, author: row.author, text: row.promise_text, createdAt: fromIso(row.created_at) };
 }
 
 function mapPromise(row: PromiseRow, replies: PromiseReply[], now: number): PromiseRecord {
-  if (!isPromiseAuthor(row.author)) throw new Error("stored author is outside chu|yanyan");
-  if (row.checked_by != null && !isPromiseAuthor(row.checked_by)) throw new Error("stored checker is outside chu|yanyan");
+  if (!isPromiseAuthor(row.author)) throw new Error("stored author is outside actor-a|actor-b");
+  if (row.checked_by != null && !isPromiseAuthor(row.checked_by)) throw new Error("stored checker is outside actor-a|actor-b");
   const checkedAt = row.checked_at == null ? null : fromIso(row.checked_at);
   const checkedBy = row.checked_by == null ? null : row.checked_by;
   const derived = statusOf({ checkedAt });

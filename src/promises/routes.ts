@@ -11,7 +11,7 @@
 
 import { AppError } from "../errors";
 import type { MemoryDb } from "../types";
-import { assertChuChannel, assertPromiseAccess, PROMISE_ADMIT_ADMIN_DEFAULT, type ResolvePromiseCaller } from "./access";
+import { assertActorAChannel, assertPromiseAccess, PROMISE_ADMIT_ADMIN_DEFAULT, type ResolvePromiseCaller } from "./access";
 import { REPLY_PREVIEW_LIMIT, type PromiseAuthor } from "./rules";
 import { ensurePromiseSchema, PromiseStore, type PromiseRecord } from "./store";
 import { civilDate, formatOffsetIso, parseInstant, parseSurface, resolvePromiseTimezone } from "./zone";
@@ -88,7 +88,7 @@ async function dispatch(
   }
   if (rest === "wake") {
     if (method !== "GET") return methodNotAllowed();
-    assertChuChannel(actor);
+    assertActorAChannel(actor);
     const wake = await store.wake(personaId, now);
     return json({
       timezone: timeZone,
@@ -115,7 +115,7 @@ async function dispatch(
   }
   if (rest === "content") {
     if (method !== "POST") return methodNotAllowed();
-    assertChuChannel(actor);
+    assertActorAChannel(actor);
     const body = await readBody(request);
     const text = pickText(body);
     if (!text) throw new AppError(400, "invalid", "约定是空的。");
@@ -143,14 +143,14 @@ async function dispatch(
     return mutation(result, timeZone);
   }
   if (verb === "close") {
-    assertChuChannel(actor);
+    assertActorAChannel(actor);
     const body = await readBody(request);
     const resolution = pickOptional(body, "resolution");
     const result = await store.close(personaId, id, blankToNull(resolution), now);
     return mutation(result, timeZone);
   }
   if (verb === "defer") {
-    assertChuChannel(actor);
+    assertActorAChannel(actor);
     const body = await readBody(request);
     const surface = pickOptional(body, "surface_at", "surfaceAt");
     if (surface == null) throw new AppError(400, "invalid", "推迟需要 surface_at。");

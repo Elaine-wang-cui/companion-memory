@@ -1,21 +1,19 @@
 /**
  * Isolated promise module for a later, user-approved transplant.
  *
- * Not mounted. Not a deployment. The public repository at ac07fcd is older
- * than the live Worker and must not be published over it. The port notes
- * are Docs/deploy/promises-port-to-live-v216.md. sessionStart,
- * garden entries, unresolved items, and memory-pair checks are left alone.
- * The wake appendix defaults off and does not replace 【未了的事】.
+ * Not mounted. Not a deployment. sessionStart, garden entries,
+ * unresolved items, and memory-pair checks are left alone.
+ * The wake appendix defaults off.
  *
  * Business timezone defaults to America/New_York and stays configurable.
  * Identity is an injected resolveCaller-shaped function; this folder does
- * not reimplement the live key lookup.
+ * not reimplement host key lookup.
  */
 
 export {
   HOUSE_PERSONA_ID,
   PROMISE_ADMIT_ADMIN_DEFAULT,
-  assertChuChannel,
+  assertActorAChannel,
   assertPromiseAccess,
   bindPromiseCaller,
   type PathCaller,

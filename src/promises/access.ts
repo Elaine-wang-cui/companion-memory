@@ -12,7 +12,7 @@
  * After that function returns, this module applies the promise table
  * policy: no house caller, no cross-persona read, and an admin whole-house
  * key stays out unless the host explicitly sets admitAdmin. Authors are
- * chu | yanyan and come from the injected caller, never from the body.
+ * actor-a | actor-b and come from the injected caller, never from the body.
  */
 
 import { AppError } from "../errors";
@@ -24,7 +24,7 @@ export interface PromiseCaller {
   personaId: string;
   isAdmin: boolean;
   /**
-   * Host-derived actor. The page viewer is yanyan; chu's own tool is chu.
+   * Host-derived actor. The page viewer is actor-b; actor-a's own tool is actorA.
    * Do not read this from the JSON body.
    */
   actor: PromiseAuthor;
@@ -73,7 +73,7 @@ export function bindPromiseCaller(
     }
     const actor = actorFor(caller);
     if (!isPromiseAuthor(actor)) {
-      throw new AppError(403, "forbidden", "约定的调用方只认初和燕燕。");
+      throw new AppError(403, "forbidden", "约定的调用方只认已登记的两位。");
     }
     return { personaId: caller.personaId, isAdmin: caller.isAdmin, actor };
   };
@@ -87,16 +87,16 @@ export function assertPromiseAccess(caller: PromiseCaller, pathPersonaId: string
     throw new AppError(403, "forbidden", "这把密钥属于另一位人格，不能连接这个地址。");
   }
   if (!isPromiseAuthor(caller.actor)) {
-    throw new AppError(403, "forbidden", "约定的调用方只认初和燕燕。");
+    throw new AppError(403, "forbidden", "约定的调用方只认已登记的两位。");
   }
   if (caller.isAdmin && !admitAdmin) {
     throw new AppError(403, "forbidden", "管理员整库钥匙默认不能读约定。要看某一人格，用那个人格自己的钥匙。");
   }
 }
 
-/** close, content-add, defer, and the wake list are chu's channel. */
-export function assertChuChannel(actor: PromiseAuthor): void {
-  if (actor !== "chu") {
-    throw new AppError(403, "forbidden", "这条是初的整理通道。");
+/** close, content-add, defer, and the wake list are actorA's channel. */
+export function assertActorAChannel(actor: PromiseAuthor): void {
+  if (actor !== "actor-a") {
+    throw new AppError(403, "forbidden", "这条是整理通道，仅限对应调用方。");
   }
 }

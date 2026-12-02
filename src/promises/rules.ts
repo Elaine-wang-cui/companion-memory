@@ -1,6 +1,5 @@
 /**
- * In-memory rules from ChuApp PromiseModels / PromiseDemoStore at
- * 057e2be0b529a3028009758e38cece6257dd44bd.
+ * In-memory rules from the reference client promise models.
  *
  * due_at and surface_at do not read each other.
  * due_at decides the flower and whether the page can check.
@@ -12,7 +11,7 @@
 
 import { startOfLocalDay } from "./zone";
 
-export const PROMISE_AUTHORS = ["chu", "yanyan"] as const;
+export const PROMISE_AUTHORS = ["actor-a", "actor-b"] as const;
 export type PromiseAuthor = (typeof PROMISE_AUTHORS)[number];
 
 export const WAKE_LIMIT = 10;
@@ -33,7 +32,7 @@ export interface PromiseFields {
 }
 
 export function isPromiseAuthor(value: unknown): value is PromiseAuthor {
-  return value === "chu" || value === "yanyan";
+  return value === "actor-a" || value === "actor-b";
 }
 
 export function statusOf(item: { checkedAt: number | null }): PromiseStatus {

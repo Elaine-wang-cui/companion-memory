@@ -2,10 +2,7 @@
  * DDL for the promise tables.
  *
  * migrations/0020_companion_promises.sql repeats this text after a warning
- * banner. A test locks the two copies together. 0020 follows the highest
- * migration filename referenced by the live worker source, 0019_bottles.sql.
- * That database has no d1_migrations ledger. Execute only this file, and
- * only after a separate user approval. This repo is not the live baseline.
+ * banner. A test locks the two copies together.
  *
  * These statements create new tables only. They do not read or write
  * garden_entries, unresolved, or memory_pair_checks.
@@ -14,11 +11,11 @@ export const PROMISE_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS companion_promises (
   id TEXT PRIMARY KEY,
   persona_id TEXT NOT NULL,
-  author TEXT NOT NULL CHECK (author IN ('chu', 'yanyan')),
+  author TEXT NOT NULL CHECK (author IN ('actor-a', 'actor-b')),
   "text" TEXT NOT NULL CHECK (length("text") > 0),
   due_at TEXT,
   surface_at TEXT,
-  checked_by TEXT CHECK (checked_by IS NULL OR checked_by IN ('chu', 'yanyan')),
+  checked_by TEXT CHECK (checked_by IS NULL OR checked_by IN ('actor-a', 'actor-b')),
   checked_at TEXT,
   resolution TEXT,
   status TEXT NOT NULL CHECK (status IN ('open', 'done')),
@@ -39,7 +36,7 @@ CREATE TABLE IF NOT EXISTS companion_promise_replies (
   id TEXT PRIMARY KEY,
   promise_id TEXT NOT NULL,
   persona_id TEXT NOT NULL,
-  author TEXT NOT NULL CHECK (author IN ('chu', 'yanyan')),
+  author TEXT NOT NULL CHECK (author IN ('actor-a', 'actor-b')),
   "text" TEXT NOT NULL CHECK (length("text") > 0),
   created_at TEXT NOT NULL,
   FOREIGN KEY (promise_id, persona_id) REFERENCES companion_promises (id, persona_id)
