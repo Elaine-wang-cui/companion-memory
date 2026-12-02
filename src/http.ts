@@ -3,6 +3,7 @@ import { CFG } from "./config";
 import { ensureDeckOwnerColumn } from "./deck";
 import { schemaCurrent, markSchemaCurrent } from "./schema-gate";
 import { ensureDreamSchema } from "./dream";
+import { ensureVineSchema } from "./vine";
 import {
   assertFriends,
   ensurePeerSchema,
@@ -286,6 +287,7 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
         await ensureDeckOwnerColumn(env.DB);
         await ensureBodySchema(env.DB);
         await ensureDreamSchema(env.DB);
+        if (CFG.adult) await ensureVineSchema(env.DB);
         await ensurePeerSchema(env.DB);
         await ensureLinksSchema(env.DB);
         await ensureGardenLinksSchema(env.DB);

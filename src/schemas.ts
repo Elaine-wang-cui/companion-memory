@@ -480,3 +480,30 @@ export const replyDesireSchema = z.object({
 export const deleteDesireReplySchema = z.object({
   id: z.string().min(1).describe("要删掉的回复 id"),
 });
+
+// —— Vine log ——
+
+const vineCategorySchema = z.string().trim().min(1).max(32);
+const vineStatusSchema = z.enum(["imagined", "written", "done"]);
+
+export const vineRecordSchema = z.object({
+  id: z.string().min(1).optional().describe("Entry id to update; omit to create a new entry"),
+  date: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "date must be YYYY-MM-DD").optional().describe("YYYY-MM-DD, default today (local)"),
+  play: z.string().trim().min(1).max(1000).optional().describe("The idea / scene in a sentence or two (required when creating)"),
+  category: vineCategorySchema.optional().describe("props | language | identity | custom (required when creating)"),
+  proposed_by: z.string().trim().max(60).optional().describe("Who suggested it (free text)"),
+  novel_keywords: z.array(z.string().trim().min(1).max(60)).max(12).optional().describe("Keywords or titles of related novels. Pointers only: never paste novel text here"),
+  status: vineStatusSchema.nullable().optional().describe("imagined | written | done (omit or null = unmarked)"),
+  reaction: z.string().trim().max(1000).optional().describe("The user's reaction, in their own words only"),
+  persona_id: z.string().trim().min(1).optional().describe("House / admin only: whose log to write to"),
+  display_name: z.string().trim().max(60).optional(),
+});
+
+export const vineQuerySchema = z.object({
+  category: vineCategorySchema.optional(),
+  status: vineStatusSchema.optional(),
+  proposed_by: z.string().trim().min(1).max(60).optional(),
+  keyword: z.string().trim().min(1).max(60).optional().describe("Match a novel keyword"),
+  limit: z.number().int().min(1).max(100).optional().describe("Default 30"),
+  persona_id: z.string().trim().min(1).optional().describe("House / admin only: filter by persona"),
+});

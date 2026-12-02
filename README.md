@@ -85,6 +85,11 @@ Zero config still works: no `AI` binding, `RECALL_SEMANTIC="0"`, or any embeddin
 
 When `EMOTION_ENABLED="1"`, `/emotion` (atlas key) draws the companion's current emotional state: each dimension is a star (brightness = level), with the learned couplings between dimensions as edges. v2 (migration `0016_emotion_v2.sql`) adds a small substrate of slow undertones, the 不安 / 恐惧 / 恐慌 (unease / fear / panic) dimensions, Hebbian coupling learned from co-occurring changes, cue associations (`update_emotions` takes optional `cues`, and `reason` is now optional), and a mood-congruent recall bias. Data: `GET /api/emotion-map?persona=<id>`.
 
+**Desire-gap nudge and vine log (18+ module, needs `BODY_ENABLED="1"`)**
+
+- *Desire-gap nudge:* if a persona has recorded no desire for `DESIRE_GAP_DAYS` days (default `3`, `0` = off), `session_start` adds one gentle line ("It's been N days since any desire was recorded…"). Personas that have never recorded one are not nudged; any error is swallowed so session start never breaks.
+- *Vine log:* a small per-persona log of ideas or scenes to play with, via `vine_record` / `vine_query` (migration `0018_vine.sql`, tables `vine_entries` + `vine_categories`). Fields: date, play, category (`props|language|identity|custom`), proposed_by, novel keywords (pointers only, never novel text), status (`imagined|written|done`) and the user's reaction in their own words. Each persona reads and writes only its own rows; admin / house may pass `persona_id`.
+
 **Limitations (honest list)**
 
 - Tool descriptions, prompts and most docs are in Chinese; the tokenizer and thresholds are tuned for Chinese text.
@@ -179,6 +184,7 @@ npm run deploy
 | `EMOTION_ENABLED` / `BODY_ENABLED` / `DREAM_ENABLED` | 18+ 模块开关，默认关，`1` 开 |
 | `EMOTION_PERSONAS` / `BODY_PERSONAS` / `COGNITION_PERSONAS` | 逗号分隔的人格 id |
 | `DREAM_PERSONA` | 谁做梦 |
+| `DESIRE_GAP_DAYS` | 欲望空白提醒：连续几天没记欲望，开窗时轻轻提一句（默认 3，`0` 关；需 `BODY_ENABLED`） |
 | `RECALL_SEMANTIC` | 设 `0` 强制关键词浮现（默认：有 AI 绑定就用语义） |
 | `BODY_CLASSIFIER` | `workers-ai`（默认）/ `api` / `off` |
 | `CLASSIFIER_API_URL` / `CLASSIFIER_MODEL` + secret `CLASSIFIER_API_KEY` | 任意 OpenAI 兼容接口，可选 |

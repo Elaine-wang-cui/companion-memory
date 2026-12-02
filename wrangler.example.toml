@@ -46,6 +46,7 @@ DREAM_ENABLED = "0"
 # BODY_PERSONAS = "companion"
 # DREAM_PERSONA = "companion"
 # COGNITION_PERSONAS = "companion"
+# DESIRE_GAP_DAYS = "3"          # session_start nudge after N days without a desire entry (0 = off; needs BODY_ENABLED)
 # RECALL_SEMANTIC = "0"          # force keyword-only auto-recall even with the AI binding
 BODY_STROKE_LOOP = "0"
 DESIRE_WAKE = "0"

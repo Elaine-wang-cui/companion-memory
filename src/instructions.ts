@@ -52,8 +52,8 @@ Rules:
 /** Appended only when BODY_ENABLED="1" (the desire tools are registered only then). */
 export const ADULT_SERVER_INSTRUCTIONS = `
 
-成人模块（已开启）：欲望用 save_desire；普通人格只能看自己的；不要用 heart/diary 代替。可用 list_desires / get_desire / forget_desire；欲望回复用 reply_desire。
-Adult module (enabled): desire logs use save_desire; personas only see their own; admins see all; do not use heart/diary instead. Reply with reply_desire.`;
+成人模块（已开启）：欲望用 save_desire；普通人格只能看自己的；不要用 heart/diary 代替。可用 list_desires / get_desire / forget_desire；欲望回复用 reply_desire。vine_record / vine_query 记自己的玩法清单（只属于自己）。
+Adult module (enabled): desire logs use save_desire; personas only see their own; admins see all; do not use heart/diary instead. Reply with reply_desire. vine_record / vine_query keep your own play-ideas log.`;
 
 export const HOUSE_SERVER_INSTRUCTIONS = `先选门：调用一个门工具（比如 Moonstone），就会以那位伙伴的身份开窗。
 Pick a door first: call one of the door tools (e.g. Moonstone) to open the window as that companion.`;

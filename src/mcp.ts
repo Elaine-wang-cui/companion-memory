@@ -23,6 +23,7 @@ import {
   listDesires,
   saveDesire,
 } from "./desire";
+import { queryVine, recordVine } from "./vine";
 import {
   addUnresolved,
   closeUnresolved,
@@ -43,6 +44,8 @@ import { loadDoorCaller, activeDoorCaller, setHouseDoor, getHouseDoor, doorSessi
 import { ADULT_SERVER_INSTRUCTIONS, HOUSE_SERVER_INSTRUCTIONS, SERVER_INSTRUCTIONS } from "./instructions";
 import {
   addDeckItemSchema,
+  vineQuerySchema,
+  vineRecordSchema,
   createTopicSchema,
   addUnresolvedSchema,
   closeUnresolvedSchema,
@@ -861,6 +864,42 @@ function buildServer(env: Env, caller: Caller, doorSessionKey = "default"): McpS
     async (args) => {
       try {
         return ok((await deleteDesireReply(db, await activeCaller(), args.id)).text);
+      } catch (error) {
+        return fail(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "vine_record",
+    {
+      title: "Record a vine entry",
+      description:
+        "Add or update an entry in your own vine log (ideas / scenes you have played with or want to try). Each persona writes only its own log. category: props|language|identity|custom. status: imagined|written|done. novel_keywords are pointers to novels kept elsewhere, never novel text. reaction: the user's own words only. Pass id to update. House must pass persona_id.",
+      inputSchema: vineRecordSchema,
+      annotations: { readOnlyHint: false },
+    },
+    async (args) => {
+      try {
+        return ok((await recordVine(db, await activeCaller(), args as any)).text);
+      } catch (error) {
+        return fail(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "vine_query",
+    {
+      title: "Query the vine log",
+      description:
+        "List entries of your own vine log, optionally filtered by category, status, proposed_by or a novel keyword. Admin / house may pass persona_id.",
+      inputSchema: vineQuerySchema,
+      annotations: { readOnlyHint: true },
+    },
+    async (args) => {
+      try {
+        return ok((await queryVine(db, await activeCaller(), args as any)).text);
       } catch (error) {
         return fail(error);
       }

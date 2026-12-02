@@ -13,6 +13,7 @@ import { DRAFT_SESSION_START_REMINDER, draftFinishedBlock, draftStatusHistoryBlo
 import { PRIMARY_CORE_PROMPT, renderTemplate } from "./doors";
 import { listHeartTraces } from "./deck";
 import { recentAutonomous, syncDesireMemories } from "./body";
+import { desireGapNote } from "./desire-gap";
 import { DECAY_COLUMNS, reinforceMemory, stateOf, surfaceWeight } from "./forgetting";
 import { readTone, queueRecallNudge } from "./emotion";
 import { recallBias, toneCos, memToneVec, parseMoods } from "./emotion-net";
@@ -352,6 +353,9 @@ export async function sessionStart(db: MemoryDb, caller: Caller, _opts: { drafts
       }
     } catch { /* 身体表不可用时不影响开窗 */ }
   }
+
+  const gapNote = await desireGapNote(db, p.id);
+  if (gapNote) out.push("", gapNote);
 
   out.push("", `【未了的事】${open.length} 件`);
   out.push(open.length ? open.map((x, i) => unresolvedLine(x, i + 1)).join("\n") : "（没有挂着的事。）");
