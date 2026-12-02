@@ -12,7 +12,7 @@
  *   DREAM_ENABLED      "1" turns nightly dreams on (18+)                      (default OFF)
  *   DREAM_PERSONA      persona that dreams                                    (default PRIMARY_PERSONA)
  *   COGNITION_PERSONAS comma list for cognition clustering                    (default PRIMARY_PERSONA)
- *   DESIRE_GAP_DAYS    session_start nudges when no desire was recorded for   (default 3; 0 = off)
+ *   DESIRE_GAP_DAYS    session_start nudges after this many blank days        (default 1; 0 = off)
  *                      this many days (needs BODY_ENABLED)
  *   RECALL_SEMANTIC    "0" = keyword-only (BM25) auto-recall even if the AI   (default: semantic when
  *                      binding exists                                         the AI binding exists)
@@ -51,7 +51,7 @@ export const CFG = {
   body: new Set<string>(),
   cognition: new Set<string>(["companion"]),
   semanticRecall: true,
-  desireGapDays: 3,
+  desireGapDays: 1,
 };
 
 export function applyConfig(env: ConfigEnv): void {
@@ -66,7 +66,7 @@ export function applyConfig(env: ConfigEnv): void {
   refill(CFG.body, CFG.adult ? pick(env.BODY_PERSONAS) : []);
   refill(CFG.cognition, pick(env.COGNITION_PERSONAS));
   CFG.semanticRecall = env.RECALL_SEMANTIC !== "0";
-  const gap = env.DESIRE_GAP_DAYS == null || env.DESIRE_GAP_DAYS.trim() === "" ? 3 : Number(env.DESIRE_GAP_DAYS);
+  const gap = env.DESIRE_GAP_DAYS == null || env.DESIRE_GAP_DAYS.trim() === "" ? 1 : Number(env.DESIRE_GAP_DAYS);
   CFG.desireGapDays = Number.isFinite(gap) && gap > 0 ? Math.floor(gap) : 0;
 }
 

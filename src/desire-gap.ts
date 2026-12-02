@@ -12,16 +12,28 @@ export function daysBetween(from: string, to: string): number {
   return Math.max(0, Math.round((b - a) / DAY_MS));
 }
 
-/** The gentle line, or null when the gap is below the threshold (or the feature is off). */
-export function desireGapLine(lastEntryDate: string | null, today: string, threshold: number): string | null {
-  if (!(threshold > 0) || !lastEntryDate) return null;
-  const gap = daysBetween(lastEntryDate, today);
-  if (gap < threshold) return null;
-  return `It's been ${gap} days since any desire was recorded (last: ${lastEntryDate}). No pressure — only if it feels true, save_desire is there.`;
+/**
+ * Consecutive blank local days ending yesterday (today is the new session, not counted).
+ * Last entry yesterday → 0; last entry the day before yesterday → 1 (yesterday was blank).
+ */
+export function blankDays(lastEntryDate: string, today: string): number {
+  return Math.max(0, daysBetween(lastEntryDate, today) - 1);
 }
 
 /**
- * Session-start nudge. Needs the adult feature on (BODY_ENABLED) and DESIRE_GAP_DAYS > 0 (default 3; 0 turns it off).
+ * The gentle line, or null when fewer than `threshold` days ending yesterday were blank (or the feature is off).
+ * 1 blank day → yesterday wording; 2+ → "It's been N days since any desire was recorded." (N = days since the last entry).
+ */
+export function desireGapLine(lastEntryDate: string | null, today: string, threshold: number): string | null {
+  if (!(threshold > 0) || !lastEntryDate) return null;
+  const blank = blankDays(lastEntryDate, today);
+  if (blank < threshold) return null;
+  if (blank === 1) return "No desire was recorded yesterday.";
+  return `It's been ${daysBetween(lastEntryDate, today)} days since any desire was recorded.`;
+}
+
+/**
+ * Session-start nudge. Needs the adult feature on (BODY_ENABLED) and DESIRE_GAP_DAYS > 0 (default 1; 0 turns it off).
  * A persona that has never recorded a desire is not nudged. Failures never break session start.
  */
 export async function desireGapNote(db: MemoryDb, personaId: string, nowMs = Date.now()): Promise<string | null> {

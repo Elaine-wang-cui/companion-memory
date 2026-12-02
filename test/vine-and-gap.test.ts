@@ -39,9 +39,12 @@ describe("desire-gap nudge", () => {
     expect(daysBetween("2026-12-05", "2026-12-04")).toBe(0);
   });
   it("fires only at or past the threshold and never without history", () => {
-    expect(desireGapLine("2026-12-01", "2026-12-03", 3)).toBeNull();
-    expect(desireGapLine("2026-12-01", "2026-12-04", 3)).toContain("3 days since any desire was recorded");
-    expect(desireGapLine(null, "2026-12-04", 3)).toBeNull();
+    expect(desireGapLine("2026-12-01", "2026-12-02", 1)).toBeNull(); // last entry was yesterday
+    expect(desireGapLine("2026-12-01", "2026-12-03", 1)).toBe("No desire was recorded yesterday.");
+    expect(desireGapLine("2026-12-01", "2026-12-04", 1)).toBe("It's been 3 days since any desire was recorded.");
+    expect(desireGapLine("2026-12-01", "2026-12-04", 3)).toBeNull(); // only 2 blank days
+    expect(desireGapLine("2026-12-01", "2026-12-05", 3)).toBe("It's been 4 days since any desire was recorded.");
+    expect(desireGapLine(null, "2026-12-04", 1)).toBeNull();
     expect(desireGapLine("2026-12-01", "2026-12-30", 0)).toBeNull();
   });
   it("reads the persona's last desire entry; off-switch and adult gate work", async () => {
@@ -61,7 +64,7 @@ describe("desire-gap nudge", () => {
     applyConfig({ BODY_ENABLED: "1", DESIRE_GAP_DAYS: "7" });
     expect(await desireGapNote(db, "alpha", now)).toBeNull();
     applyConfig({ BODY_ENABLED: "0" });
-    expect(CFG.desireGapDays).toBe(3);
+    expect(CFG.desireGapDays).toBe(1);
     expect(await desireGapNote(db, "alpha", now)).toBeNull();
   });
 });

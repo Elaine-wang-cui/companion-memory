@@ -87,7 +87,7 @@ When `EMOTION_ENABLED="1"`, `/emotion` (atlas key) draws the companion's current
 
 **Desire-gap nudge and vine log (18+ module, needs `BODY_ENABLED="1"`)**
 
-- *Desire-gap nudge:* if a persona has recorded no desire for `DESIRE_GAP_DAYS` days (default `3`, `0` = off), `session_start` adds one gentle line ("It's been N days since any desire was recorded…"). Personas that have never recorded one are not nudged; any error is swallowed so session start never breaks.
+- *Desire-gap nudge:* if yesterday had no desire entry, `session_start` adds "No desire was recorded yesterday."; if two or more consecutive days ending yesterday were blank, "It's been N days since any desire was recorded." `DESIRE_GAP_DAYS` is the blank-day threshold (default `1`, `0` = off). Personas that have never recorded one are not nudged; any error is swallowed so session start never breaks.
 - *Vine log:* a small per-persona log of ideas or scenes to play with, via `vine_record` / `vine_query` (migration `0018_vine.sql`, tables `vine_entries` + `vine_categories`). Fields: date, play, category (`props|language|identity|custom`), proposed_by, novel keywords (pointers only, never novel text), status (`imagined|written|done`) and the user's reaction in their own words. Each persona reads and writes only its own rows; admin / house may pass `persona_id`.
 
 **Limitations (honest list)**
@@ -184,7 +184,7 @@ npm run deploy
 | `EMOTION_ENABLED` / `BODY_ENABLED` / `DREAM_ENABLED` | 18+ 模块开关，默认关，`1` 开 |
 | `EMOTION_PERSONAS` / `BODY_PERSONAS` / `COGNITION_PERSONAS` | 逗号分隔的人格 id |
 | `DREAM_PERSONA` | 谁做梦 |
-| `DESIRE_GAP_DAYS` | 欲望空白提醒：连续几天没记欲望，开窗时轻轻提一句（默认 3，`0` 关；需 `BODY_ENABLED`） |
+| `DESIRE_GAP_DAYS` | 欲望空白提醒：昨天没记就提一句；连续两天及以上没记则报天数（默认 1，`0` 关；需 `BODY_ENABLED`） |
 | `RECALL_SEMANTIC` | 设 `0` 强制关键词浮现（默认：有 AI 绑定就用语义） |
 | `BODY_CLASSIFIER` | `workers-ai`（默认）/ `api` / `off` |
 | `CLASSIFIER_API_URL` / `CLASSIFIER_MODEL` + secret `CLASSIFIER_API_KEY` | 任意 OpenAI 兼容接口，可选 |
